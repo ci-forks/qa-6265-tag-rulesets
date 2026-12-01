@@ -1,0 +1,31 @@
+name: tag
+on:
+  workflow_dispatch:
+    inputs:
+      action: {required: true}
+      tag: {required: true}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTION: ${{ inputs.action }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -x
+          git config user.name ci; git config user.email ci@example.com
+          case "$ACTION" in
+            release-create) gh release create "$TAG" -R "$REPO" --target "$(git rev-parse HEAD~1)" --prerelease --title "$TAG" --notes x ;;
+            git-push-new) git tag "$TAG" HEAD~1; git push origin "refs/tags/$TAG" ;;
+            move) git tag -f "$TAG" HEAD; git push -f origin "refs/tags/$TAG" ;;
+            delete) git push origin ":refs/tags/$TAG" ;;
+            api-delete) gh api -X DELETE "repos/$REPO/git/refs/tags/$TAG" ;;
+            release-delete-cleanup) gh release delete "$TAG" -R "$REPO" --yes --cleanup-tag ;;
+            release-edit) gh release edit "$TAG" -R "$REPO" --prerelease=false --latest --notes y ;;
+          esac
